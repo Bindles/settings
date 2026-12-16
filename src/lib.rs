@@ -38,6 +38,7 @@
 //!   raw strings. Nested environment keys use a double underscore (`__`).
 //! - There is no file watching, schema validation, or automatic reload.
 #![forbid(unsafe_code)]
+#![warn(missing_docs)]
 
 use std::fs;
 use std::path::Path;
