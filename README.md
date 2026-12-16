@@ -26,8 +26,6 @@ Not on crates.io yet. Use a git dependency:
 settings = { git = "https://github.com/Bindles/settings" }
 ```
 
-Inside this workspace, use a path dependency:
-
 Default dependencies: `serde`, `serde_json`, `thiserror`.
 
 ## Quick start
