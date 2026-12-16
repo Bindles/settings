@@ -86,19 +86,29 @@ fn main() -> Result<(), settings::SettingsError> {
 - Deep merge recurses when both sides are objects. Arrays and scalars from the
   later layer replace the earlier value. Keys only in the earlier layer stay.
 - Environment variables keep only names starting with the prefix (case
-  sensitive), drop the prefix, split on `__`, and lowercase each segment.
-  Single underscores stay in a segment (`APP_LOG_LEVEL` -> `log_level`).
+  sensitive), drop the prefix, split on `__`, and lowercase each segment with
+  Unicode-aware `to_lowercase`. Single underscores stay in a segment
+  (`APP_LOG_LEVEL` -> `log_level`). An empty prefix matches every variable.
   Variables with an empty segment (including the bare prefix) are skipped.
   Values are parsed as JSON when valid (`true`, `123`, `"text"`, `[1,2]`,
   `{"x":1}`); otherwise the raw text is stored as a string, including the empty
   string. Later variables win and overrides apply over existing layers.
+- `apply_process_env` reads `vars_os` and skips entries whose name or value is
+  not valid Unicode, so non-UTF-8 process environments cannot panic the call.
 - Typed reads deserialize with `serde`. Missing keys return `Ok(None)` for
   `get_typed` and `SettingsError::NotFound` for `require`; a wrong type returns
   `SettingsError::Type { key, message }`.
+- File errors return `SettingsError::Io`; malformed JSON returns `Json`; a
+  non-object root returns `InvalidKey("root must be an object")`. Typed getters
+  clone the selected value before deserializing, so settings are never mutated
+  by a failed read.
 - Limits: JSON files only (no TOML, YAML, INI or dotenv parser), no file
   watching, no schema validation, and no automatic reload. `apply_process_env`
   reads the process environment; tests use explicit iterators instead of
   mutating global process state.
+
+See `tests/settings.rs` for coverage of parsing, deep merge, dot paths, typed
+reads, environment overrides, error values and file I/O.
 
 ## Tests
 

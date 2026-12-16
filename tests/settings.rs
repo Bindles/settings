@@ -312,6 +312,46 @@ fn env_later_values_win_and_chain_returns_mut_self() {
 }
 
 #[test]
+fn env_empty_prefix_applies_all_variables_and_skips_bad_segments() {
+    let mut settings = Settings::new();
+    settings.apply_env(
+        "",
+        [
+            ("DATABASE__HOST", "db.local"),
+            ("FLAG", "true"),
+            ("BAD__", "2"),
+            ("__LEADING", "3"),
+        ],
+    );
+    assert_eq!(settings.get("database.host"), Some(&json!("db.local")));
+    assert_eq!(settings.get("flag"), Some(&json!(true)));
+    assert_eq!(settings.get("bad"), None);
+    assert_eq!(settings.get("leading"), None);
+}
+
+#[test]
+fn invalid_json_file_and_process_env_with_absent_prefix() {
+    let dir = std::env::temp_dir().join(format!(
+        "settings-bad-{}-{}",
+        std::process::id(),
+        std::time::SystemTime::now()
+            .duration_since(std::time::UNIX_EPOCH)
+            .map(|d| d.as_nanos())
+            .unwrap_or(0)
+    ));
+    std::fs::create_dir_all(&dir).expect("temp dir");
+    let path = dir.join("broken.json");
+    std::fs::write(&path, "{broken").expect("write");
+    let error = Settings::from_json_file(&path).expect_err("invalid JSON");
+    assert!(matches!(error, SettingsError::Json(_)));
+    let _ = std::fs::remove_dir_all(&dir);
+
+    let mut settings = Settings::from_json_str(r#"{"keep":1}"#).unwrap();
+    settings.apply_process_env("RP_SETTINGS_NO_SUCH_PREFIX_9F3A__");
+    assert_eq!(settings, Settings::from_json_str(r#"{"keep":1}"#).unwrap());
+}
+
+#[test]
 fn error_display_and_error_trait() {
     let errors = [
         SettingsError::Json("bad".to_owned()),

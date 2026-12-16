@@ -33,9 +33,11 @@
 //!
 //! - Config files are JSON objects only. There is no TOML, YAML, INI, or
 //!   dotenv parser in this crate.
-//! - Environment variable names are ASCII-lowered with Unicode-aware
-//!   `to_lowercase`; values are parsed as JSON when possible, otherwise kept as
-//!   raw strings. Nested environment keys use a double underscore (`__`).
+//! - Environment variable names are lowercased with Unicode-aware
+//!   `str::to_lowercase`; values are parsed as JSON when possible, otherwise
+//!   kept as raw strings. Nested environment keys use a double underscore
+//!   (`__`). An empty prefix matches every variable; [`Settings::apply_process_env`]
+//!   skips process entries that are not valid Unicode instead of panicking.
 //! - There is no file watching, schema validation, or automatic reload.
 #![forbid(unsafe_code)]
 #![warn(missing_docs)]
@@ -131,9 +133,11 @@ impl Settings {
 
     /// Apply variables that start with `prefix` as overrides.
     ///
-    /// Names lose `prefix`, split on `__`, and each segment is lowercased.
-    /// Single underscores stay inside a segment. Values are parsed as JSON when
-    /// possible, otherwise stored as raw strings.
+    /// Names lose `prefix`, split on `__`, and each segment is lowercased with
+    /// Unicode-aware `str::to_lowercase`. Single underscores stay inside a
+    /// segment. An empty `prefix` matches every variable. Variables whose
+    /// remainder is empty or has an empty segment are skipped. Values are
+    /// parsed as JSON when possible, otherwise stored as raw strings.
     pub fn apply_env<I, K, V>(&mut self, prefix: &str, vars: I) -> &mut Self
     where
         I: IntoIterator<Item = (K, V)>,
@@ -157,8 +161,14 @@ impl Settings {
     }
 
     /// Apply matching variables from the process environment.
+    ///
+    /// Entries whose name or value is not valid Unicode are skipped so this
+    /// method never panics on non-UTF-8 process state.
     pub fn apply_process_env(&mut self, prefix: &str) -> &mut Self {
-        self.apply_env(prefix, std::env::vars())
+        let vars = std::env::vars_os().filter_map(|(name, value)| {
+            Some((name.into_string().ok()?, value.into_string().ok()?))
+        });
+        self.apply_env(prefix, vars)
     }
 
     /// Read a value by dot path. Invalid paths and missing keys return `None`.
